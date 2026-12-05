@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Moka.Exceptions;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 
@@ -30,6 +31,24 @@ namespace Moka.middleware
 
             return context.Response.WriteAsJsonAsync(problemDetails);
         }
+
+        private Task HandleNotFoundExceptionAsync(HttpContext context, NotFoundException ex)
+        {
+            _logger.LogError(ex, "The searched item doesnt exists in the database.");
+
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            context.Response.ContentType = "application/json";
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Item not found",
+                Detail = ex.Message
+            };
+
+            return context.Response.WriteAsJsonAsync(problemDetails);
+        }
+
         private Task HandleExceptionAsync(HttpContext context, Exception ex)
         {
             _logger.LogError(ex, "An unexpected exception ocurred.");
@@ -59,11 +78,17 @@ namespace Moka.middleware
 
                 await HandleValidationExceptionAsync(context, ex);
             }
+            catch (NotFoundException ex)
+            {
+
+                await HandleNotFoundExceptionAsync(context, ex);
+            }
             catch (Exception ex)
             {
 
                 await HandleExceptionAsync(context, ex);
             }
         }
+
     }
 }

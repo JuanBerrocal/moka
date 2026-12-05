@@ -3,6 +3,7 @@ using Moka.Data;
 using Moka.DTOs;
 using Moka.Models;
 using Moka.Models.Enums;
+using Moka.Exceptions;
 using System.ComponentModel.DataAnnotations;
 
 namespace Moka.Services
@@ -216,7 +217,7 @@ namespace Moka.Services
             public int MachineId { get; set; }
             public string Message { get; set; } = string.Empty;
         }
-     
+
         public async Task<PagedResult<TransactionDto>> GetTransactionsAsync(
             TransactionQueryDto filters,
             CancellationToken cancellationToken = default)
@@ -272,7 +273,7 @@ namespace Moka.Services
 
             var sortBy = filters.SortBy?.Trim().ToLowerInvariant();
 
-            query = sortBy switch
+            var orderedQuery = sortBy switch
             {
                 "id" => filters.SortDescending
                     ? query.OrderByDescending(t => t.Id)
@@ -304,7 +305,9 @@ namespace Moka.Services
 
             // 4. Add a stable secondary sort
 
-            query = query.ThenBy(t => t.Id);
+            if (sortBy != "id") { 
+                orderedQuery = orderedQuery.ThenBy(t => t.Id);
+            }
 
             // 5. Apply pagination
 
@@ -312,7 +315,7 @@ namespace Moka.Services
 
             var transactions = skip > int.MaxValue
                 ? new List<TransactionDto>()
-                : await query
+                : await orderedQuery
                     .Skip((int)skip)
                     .Take(filters.PageSize)
                     .Select(t => new TransactionDto
@@ -348,6 +351,90 @@ namespace Moka.Services
                 PageSize = filters.PageSize,
                 Items = transactions
             };
+        }
+
+        public async Task<TransactionDto?> GetTransactionByIdAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            if (id <= 0)
+                throw new ValidationException("Invalid transaction ID.");
+
+            var transaction = await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.Id == id)
+                .Select(t => new TransactionDto
+                {
+                    Id = t.Id,
+                    OriginId = t.OriginId,
+                    DestinationId = t.DestinationId,
+                    Date = t.Date,
+                    MovementType = t.MovementType,
+                    Process = t.Process,
+                    DocumentNumber = t.DocumentNumber,
+                    Notes = t.Notes,
+                    Temporary = t.Temporary,
+
+                    TransactionLines = t.TransactionLines
+                        .OrderBy(l => l.LineId)
+                        .Select(l => new TransactionLineDto
+                        {
+                            LineId = l.LineId,
+                            MachineId = l.MachineId,
+                            Notes = l.Notes
+                        })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return transaction;
+        }
+
+        public async Task<List<TransactionDto>?> GetTransactionsByMachineIdAsync(
+            int machineId,
+            CancellationToken cancellationToken = default)
+        {
+            if (machineId <= 0)
+                throw new ValidationException("Invalid machine ID.");
+
+            // Check that the machine exists.
+            var machineExists = await _context.Machines
+                .AnyAsync(m => m.Id == machineId, cancellationToken);
+
+            if (!machineExists)
+                throw new NotFoundException($"Machine `{machineId}` not found.");
+
+            // Retrieve every transaction containing this machine.
+            var transactions = await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.TransactionLines
+                    .Any(tl => tl.MachineId == machineId))
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new TransactionDto
+                {
+                    Id = t.Id,
+                    OriginId = t.OriginId,
+                    DestinationId = t.DestinationId,
+                    Date = t.Date,
+                    MovementType = t.MovementType,
+                    Process = t.Process,
+                    DocumentNumber = t.DocumentNumber,
+                    Notes = t.Notes,
+                    Temporary = t.Temporary,
+                    TransactionLines = t.TransactionLines
+                        .OrderBy(l => l.LineId)
+                        .Select(l => new TransactionLineDto
+                        {
+                            LineId = l.LineId,
+                            MachineId = l.MachineId,
+                            Notes = l.Notes
+                        })
+                        .ToList()
+                })
+                .ToListAsync(cancellationToken);
+
+            return transactions;
         }
 
 

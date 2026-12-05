@@ -1,11 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Moka.Data;
-using Moka.Models;
-using Moka.DTOs;
 using Microsoft.EntityFrameworkCore;
-using System.Reflection.Metadata.Ecma335;
-using Moka.Models.Enums;
 using Microsoft.Extensions.Logging;
+using Moka.Data;
+using Moka.DTOs;
+using Moka.Models;
+using Moka.Models.Enums;
+using Moka.Services;
+using System.Reflection.Metadata.Ecma335;
 
 namespace Moka.Controllers
 {
@@ -16,11 +17,14 @@ namespace Moka.Controllers
 
         private readonly MokaDbContext _mokaDbContext;
         private ILogger<MachinesController> _mokaLogger;
+        private readonly TransactionService _transactionService;
 
-        public MachinesController(MokaDbContext mokaDbContext, ILogger<MachinesController> logger) {
+        public MachinesController(MokaDbContext mokaDbContext, ILogger<MachinesController> logger, TransactionService transactionService) {
 
             _mokaDbContext = mokaDbContext;
             _mokaLogger = logger;
+            _transactionService = transactionService;
+
         }
 
         [HttpGet]
@@ -173,5 +177,23 @@ namespace Moka.Controllers
 
             return NoContent();
         }
+
+
+        [HttpGet("Transactions/{machineId:int}")]
+        public async Task<ActionResult<List<TransactionDto>>> GetTransactionsByMachineId(
+            int machineId,
+            CancellationToken cancellationToken)
+        {
+            _mokaLogger.LogInformation(
+                "Retrieving transactions for machine {MachineId}.",
+                machineId);
+
+            var transactions = await _transactionService.GetTransactionsByMachineIdAsync(
+                machineId,
+                cancellationToken);
+
+            return Ok(transactions);
+        }
+
     }
 }
