@@ -437,6 +437,52 @@ namespace Moka.Services
             return transactions;
         }
 
+        public async Task<List<TransactionDto>> GetTransactionsByStoreIdAsync(
+            int storeId,
+            CancellationToken cancellationToken = default)
+        {
+            if (storeId <= 0)
+                throw new ValidationException("Invalid store ID.");
+
+            // Check that the store exists.
+            var storeExists = await _context.Stores
+                .AnyAsync(s => s.Id == storeId, cancellationToken);
+
+            if (!storeExists)
+                throw new NotFoundException("Store not found.");
+
+            // Retrieve transactions where the store is either origin or destination.
+            var transactions = await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.OriginId == storeId ||
+                            t.DestinationId == storeId)
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new TransactionDto
+                {
+                    Id = t.Id,
+                    OriginId = t.OriginId,
+                    DestinationId = t.DestinationId,
+                    Date = t.Date,
+                    MovementType = t.MovementType,
+                    Process = t.Process,
+                    DocumentNumber = t.DocumentNumber,
+                    Notes = t.Notes,
+                    Temporary = t.Temporary,
+                    TransactionLines = t.TransactionLines
+                        .OrderBy(l => l.LineId)
+                        .Select(l => new TransactionLineDto
+                        {
+                            LineId = l.LineId,
+                            MachineId = l.MachineId,
+                            Notes = l.Notes
+                        })
+                        .ToList()
+                })
+                .ToListAsync(cancellationToken);
+
+            return transactions;
+        }
 
     }
 }

@@ -1,21 +1,20 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using CsvHelper;
+﻿using CsvHelper;
 using CsvHelper.Configuration;
-
-
-
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using Moka.Data;
+using Moka.DTOs;
+using Moka.Exceptions;
+using Moka.Import;
 using Moka.Models;
 using Moka.Models.Enums;
-using Moka.DTOs;
-using Moka.Import;
-using System.Reflection.Emit;
+using Moka.Services;
 using System;
 using System.Globalization;
-using static Azure.Core.HttpHeader;
 using System.Net;
-using Moka.Services;
+using System.Reflection.Emit;
+using static Azure.Core.HttpHeader;
 
 
 namespace Moka.Controllers
@@ -27,10 +26,13 @@ namespace Moka.Controllers
 
         private readonly MokaDbContext _mokaDbContext;
         private readonly ILogger<StoresController> _mokaLogger;
-        public StoresController(MokaDbContext mokaDbContext, ILogger<StoresController> logger)
+        private readonly TransactionService _transactionService;
+
+        public StoresController(MokaDbContext mokaDbContext, ILogger<StoresController> logger, TransactionService transactionService)
         {
             _mokaDbContext = mokaDbContext;
             _mokaLogger = logger;
+            _transactionService = transactionService;
         }
 
         [HttpGet]
@@ -266,6 +268,56 @@ namespace Moka.Controllers
 
             return NoContent();
         }
+
+
+        [HttpGet("{id:int}/transactions")]
+        public async Task<ActionResult<List<TransactionDto>>> GetStoreTransactions(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            _mokaLogger.LogInformation(
+                "Retrieving transactions for store {StoreId}.", id);
+
+            var transactions = await _transactionService
+                .GetTransactionsByStoreIdAsync(id, cancellationToken);
+
+            return Ok(transactions);
+        }
+
+        [HttpGet("{id:int}/machines")]
+        public async Task<ActionResult<List<MachineDto>>> GetStoreMachines(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            _mokaLogger.LogInformation(
+                "Retrieving machines for store {StoreId}.", id);
+
+            if (id <= 0)
+                throw new System.ComponentModel.DataAnnotations.ValidationException("Invalid store ID.");
+
+            var storeExists = await _mokaDbContext.Stores
+                .AnyAsync(s => s.Id == id, cancellationToken);
+
+            if (!storeExists)
+                throw new NotFoundException("Store not found.");
+
+            var machines = await _mokaDbContext.Machines
+                .AsNoTracking()
+                .Where(m => m.StoreId == id)
+                .OrderBy(m => m.Id)
+                .Select(m => new MachineDto
+                {
+                    Id = m.Id,
+                    StoreId = m.StoreId
+
+                    // Add the remaining properties from your MachineDto.
+                })
+                .ToListAsync(cancellationToken);
+
+            return Ok(machines);
+        }
+
+
     }
 
 

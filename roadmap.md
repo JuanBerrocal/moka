@@ -31,11 +31,14 @@
 ## General
 - [ ] Create common folder and navBar component
 
+## Stores
+- [ ] Create a StoreService to handle all the API calls related to stores.
 ## Machines
 ### Machines backend and list.
 - [x] Define entity
 - [x] MachineDTO
 - [x] GET api/machines
+- [ ] Create a MachineService to handle all the API calls related to machines.
 ### Show machines detail
 - [x] GET api/machines/id
 - [x] Build MachineDetailScene
@@ -129,11 +132,16 @@
 - [x] Save the transaction, its lines and machine updates together.
 - [x] Use one `SaveChangesAsync()` operation.
 - [x] Ensure database failures are logged.
-- [ ] Return HTTP 201 when creation succeeds.
-- [ ] Return appropriate HTTP 400 responses for invalid input.
-- [ ] Return an appropriate server error for unexpected failures.
+- [x] Return HTTP 201 when creation succeeds.
+- [x] Return appropriate HTTP 400 responses for invalid input.
+- [x] Return an appropriate server error for unexpected failures.
 
-#### 7. Future improvements
+#### 7. Information endpoints
+- [x] Get Transactions for a machine (historial).
+- [ ] Get Transactions for a store (historial).
+- [ ] Get machines for a store (current location).
+
+#### 8. Future improvements
 
 - [ ] Add superuser authorization for machine-location discrepancies.
 - [ ] Define whether document numbers must be unique.
