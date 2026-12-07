@@ -247,24 +247,53 @@ namespace Moka.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
-        public async Task<ActionResult> DeleteStore(int id)
+        [HttpDelete("{id:int}")]
+        public async Task<ActionResult> DeleteStore(
+            int id,
+            CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation("Deleting the store {id}.", id);
+            _mokaLogger.LogInformation("Deleting store {StoreId}.", id);
 
-            var store = await _mokaDbContext.Stores.FindAsync(id);
+            if (id <= 0)
+                return BadRequest("Invalid store ID.");
+
+            var store = await _mokaDbContext.Stores
+                .FindAsync(new object[] { id }, cancellationToken);
 
             if (store == null)
             {
-                _mokaLogger.LogWarning("Store {id} to be deleted not found.", id);
+                _mokaLogger.LogWarning(
+                    "Store {StoreId} to be deleted not found.", id);
+
                 return NotFound();
+            }
+
+            // Check whether machines currently belong to this store.
+            var hasMachines = await _mokaDbContext.Machines
+                .AnyAsync(m => m.StoreId == id, cancellationToken);
+
+            if (hasMachines)
+            {
+                return Conflict(
+                    "Cannot delete this store because machines are currently assigned to it.");
+            }
+
+            // Check whether the store is referenced by transactions.
+            var hasTransactions = await _mokaDbContext.Transactions
+                .AnyAsync(t => t.OriginId == id || t.DestinationId == id,
+                    cancellationToken);
+
+            if (hasTransactions)
+            {
+                return Conflict(
+                    "Cannot delete this store because it is referenced by historical transactions.");
             }
 
             _mokaDbContext.Stores.Remove(store);
 
-            await _mokaDbContext.SaveChangesAsync();
+            await _mokaDbContext.SaveChangesAsync(cancellationToken);
 
-            _mokaLogger.LogInformation("Store {Id} deleted", id);
+            _mokaLogger.LogInformation("Store {StoreId} deleted.", id);
 
             return NoContent();
         }
