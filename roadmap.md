@@ -70,7 +70,7 @@
 ### Transactions and transaction lines
 - [x] Define transaction Entity and TransactionLine entity
 - [x] Define relationships between Transaction and TransactionLine
-- [ ] Endpoint to create one transaction and its transaction lines in one request.
+- [x] Endpoint to create one transaction and its transaction lines in one request.
 ### CreateTransaction validation checklist
 
 #### 1. Transaction header validations
@@ -138,8 +138,8 @@
 
 #### 7. Information endpoints
 - [x] Get Transactions for a machine (historial).
-- [ ] Get Transactions for a store (historial).
-- [ ] Get machines for a store (current location).
+- [x] Get Transactions for a store (historial).
+- [x] Get machines for a store (current location).
 
 #### 8. Future improvements
 
@@ -149,6 +149,48 @@
 - [ ] Define movement-type-specific validation rules.
 - [ ] Add automated tests for successful and unsuccessful transactions.
 
+## Moka – proposed development roadmap
+- [x] 1. Finish manual API testing
+  - [x] Test GET /api/Transactions filters.
+  - [x] Test sorting and pagination.
+  - [x] Test GET /api/Transactions/{id}.
+  - [x] Test machine transaction history.
+  - [x] Test store transactions and machines endpoints.
+- [ ] 2. Set up automated testing
+  - [ ] Create a Moka.Tests project.
+  - [ ] Configure xUnit and a test database (SQLite).
+  - [ ] Write integration tests for transaction creation.
+  - [ ] Test validation errors and warning scenarios.
+  - [ ] Test machine updates and deletion rules.
+- [ ] 3. Review and refine the backend
+  - [ ] Review controllers and services.
+  - [ ] Check validation and error handling.
+  - [ ] Review database relationships and delete restrictions.
+  - [ ] Fix any bugs found during testing.
+  - [ ] Review logging and API responses.
+- [ ] 4. Develop the frontend
+  - [ ] Choose and set up the frontend structure.
+  - [ ] Implement store management.
+  - [ ] Implement machine management.
+  - [ ] Implement transaction creation.
+  - [ ] Implement transaction history and search.
+  - [ ] Connect the frontend to the API.
+- [ ] 5. Test the complete application
+  - [ ] Test complete workflows from the frontend.
+  - [ ] Check edge cases and user errors.
+  - [ ] Fix usability issues.
+  - [ ] Verify data consistency.
+- [ ] 6. Prepare deployment
+  - [ ] Configure production settings.
+  - [ ] Prepare the production database.
+  - [ ] Deploy the backend and frontend.
+  - [ ] Test the deployed application.
+  - [ ] Prepare backups and basic maintenance procedures.
+- [ ] 7. Minimum working version
+  - [ ] Make the main workflows usable.
+  - [ ] Use Moka with real operational data.
+  - [ ] Collect feedback.
+  - [ ] Prioritize improvements for the next version. 
 ---
 
 #### Important business rules

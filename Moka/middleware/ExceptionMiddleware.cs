@@ -75,7 +75,7 @@ namespace Moka.middleware
             }
             catch (ValidationException ex)
             {
-
+                
                 await HandleValidationExceptionAsync(context, ex);
             }
             catch (NotFoundException ex)
