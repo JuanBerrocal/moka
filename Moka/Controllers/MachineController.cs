@@ -155,25 +155,46 @@ namespace Moka.Controllers
             return NoContent();
         }
 
-
-        [HttpDelete("{id}")]
-        public async Task<ActionResult> DeleteMachine(int id)
+        [HttpDelete("{id:int}")]
+        public async Task<ActionResult> DeleteMachine(
+            int id,
+            CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation("Deleting the machine {id}", id);
+            _mokaLogger.LogInformation("Deleting machine {MachineId}.", id);
 
-            var machine = await _mokaDbContext.Machines.FindAsync(id);
+            if (id <= 0)
+                return BadRequest("Invalid machine ID.");
+
+            var machine = await _mokaDbContext.Machines
+                .FindAsync(new object[] { id }, cancellationToken);
 
             if (machine == null)
             {
-                _mokaLogger.LogWarning("Deleting the machine {id}", id);
+                _mokaLogger.LogWarning(
+                    "Machine {MachineId} to be deleted not found.", id);
+
                 return NotFound();
+            }
+
+            // Check whether the machine appears in historical transactions.
+            var hasTransactions = await _mokaDbContext.TransactionLines
+                .AnyAsync(tl => tl.MachineId == id, cancellationToken);
+
+            if (hasTransactions)
+            {
+                _mokaLogger.LogWarning(
+                    "Machine {MachineId} cannot be deleted because it has transaction history.",
+                    id);
+
+                return Conflict(
+                    "Cannot delete this machine because it is referenced by historical transactions.");
             }
 
             _mokaDbContext.Machines.Remove(machine);
 
-            await _mokaDbContext.SaveChangesAsync();
+            await _mokaDbContext.SaveChangesAsync(cancellationToken);
 
-            _mokaLogger.LogInformation("Machine {Id} deleted", id);
+            _mokaLogger.LogInformation("Machine {MachineId} deleted.", id);
 
             return NoContent();
         }
