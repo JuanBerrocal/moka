@@ -19,8 +19,6 @@ namespace Moka.DTOs
         public DateOnly? PurchaseDate { get; set; }
         [Required]
         public MachineState State { get; set; } = MachineState.Unknown;
-        [Required]
-        public int StoreId { get; set; }
         [StringLength(100)]
         public string? Assignment { get; set; }
         [Required]

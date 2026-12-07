@@ -143,7 +143,6 @@ namespace Moka.Controllers
             machine.Type = updatedMachine.Type;
             machine.PurchaseDate = updatedMachine.PurchaseDate;
             machine.State = updatedMachine.State;
-            machine.StoreId = updatedMachine.StoreId;
             machine.Assignment = updatedMachine.Assignment?.Trim().ToUpper();
             machine.IsExternal = updatedMachine.IsExternal;
             machine.Notes = updatedMachine.Notes?.Trim();
