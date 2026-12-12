@@ -1,9 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Moka.Data;
 using Moka.DTOs;
+using Moka.Exceptions;
 using Moka.Models;
 using Moka.Models.Enums;
-using Moka.Exceptions;
 using System.ComponentModel.DataAnnotations;
 
 namespace Moka.Services

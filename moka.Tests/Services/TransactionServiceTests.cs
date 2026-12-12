@@ -6,6 +6,7 @@ using Moka.Models;
 using Moka.Models.Enums;
 using Moka.Services;
 using Moka.Tests.Infrastructure;
+using System.ComponentModel.DataAnnotations;
 using Xunit;
 
 namespace Moka.Tests.Services
@@ -170,6 +171,505 @@ namespace Moka.Tests.Services
                 .FirstAsync(m => m.Id == machine.Id);
 
             Assert.Equal(destination.Id, updatedMachine.StoreId);
+
+            // Checks that the transaction was saved with the declared origin, not the recorded store.
+            var savedTransaction = await verificationContext.Transactions
+                .AsNoTracking().FirstAsync(t => t.Id == result.TransactionId);
+
+            Assert.Equal(origin.Id, savedTransaction.OriginId);
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_MachineDuplicateIds_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+            
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine { Model = "Test Coffee Machine", StoreId = origin.Id };
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    new CreateTransactionLineDto { MachineId = machine.Id },
+                    new CreateTransactionLineDto { MachineId = machine.Id } // Duplicate ID
+                }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(() => service.CreateTransactionAsync(dto));
+
+            Assert.Equal("Every machine cannot appear more than once.", exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_NonExistentMachineId_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            // Use an ID that does not exist in the database.
+            var nonExistentMachineId = 9999;
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = nonExistentMachineId
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal("One or more machines do not exist.", exception.Message);
+            
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_NonExistentStoreId_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            context.Stores.Add(origin);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            const int nonExistentStoreId = 9999;
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = nonExistentStoreId,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = 9999
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Origin or destination store does not exist.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_SameOriginAndDestination_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var store = new Store { Name = "Test Store" };
+
+            context.Stores.Add(store);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = store.Id,
+                DestinationId = store.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = 9999
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Origin and destination must be different.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_InvalidDate_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "Test Coffee Machine",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(1999, 12, 31),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = machine.Id
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Invalid transaction date.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_InvalidMovementType_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "Test Coffee Machine",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Unknown,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = machine.Id
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Invalid movement type.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_EmptyTransactionLines_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>()
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "At least one transaction line is required.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_InvalidMachineId_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = 0
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Every MachineId must be positive.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_NegativeMachineId_ThrowsValidationException()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = -1
+            }
+        }
+            };
+
+            // ACT + ASSERT
+            var exception = await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+
+            Assert.Equal(
+                "Every MachineId must be positive.",
+                exception.Message);
+
+            // Verify that no transaction was saved.
+            Assert.Equal(0, await context.Transactions.CountAsync());
+        }
+
+
+        [Fact]
+        public async Task CreateTransactionAsync_TemporaryMovement_UpdatesMachineStore()
+        {
+            // ARRANGE
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "Test Coffee Machine",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionService(
+                context,
+                NullLogger<TransactionService>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = MovementType.Installation,
+                Temporary = true,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = machine.Id
+            }
+        }
+            };
+
+            // ACT
+            var result = await service.CreateTransactionAsync(dto);
+
+            // ASSERT
+            Assert.True(result.TransactionId > 0);
+            Assert.Empty(result.Warnings);
+
+            await using var verificationContext = database.CreateContext();
+
+            var updatedMachine = await verificationContext.Machines
+                .AsNoTracking()
+                .FirstAsync(m => m.Id == machine.Id);
+
+            Assert.Equal(destination.Id, updatedMachine.StoreId);
+
+            var savedTransaction = await verificationContext.Transactions
+                .AsNoTracking()
+                .FirstAsync(t => t.Id == result.TransactionId);
+
+            Assert.True(savedTransaction.Temporary);
+            Assert.Equal(origin.Id, savedTransaction.OriginId);
+            Assert.Equal(destination.Id, savedTransaction.DestinationId);
         }
 
     }
