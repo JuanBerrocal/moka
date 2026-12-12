@@ -1,17 +1,20 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moka.DTOs;
 using Moka.Models;
 using Moka.Models.Enums;
-using Moka.Services;
 using Moka.Tests.Infrastructure;
+using TransactionServiceClass = Moka.Services.TransactionService;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 using System.ComponentModel.DataAnnotations;
-using Xunit;
 
-namespace Moka.Tests.Services
+namespace moka.Tests.Services.TransactionService
 {
-    public class TransactionServiceTests
+    public class CreateTransactionTests
     {
         [Fact]
         public async Task CreateTransactionAsync_ValidTransaction_UpdatesMachineStore()
@@ -46,9 +49,9 @@ namespace Moka.Tests.Services
             await context.SaveChangesAsync();
 
             // Instantiate the service.
-            var logger = NullLogger<TransactionService>.Instance;
+            var logger = NullLogger<TransactionServiceClass>.Instance;
 
-            var service = new TransactionService(context, logger);
+            var service = new TransactionServiceClass(context, logger);
 
             // ACT: Create a transaction.
             var movementType = Enum.GetValues<MovementType>()
@@ -122,9 +125,9 @@ namespace Moka.Tests.Services
             context.Machines.Add(machine);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var movementType = Enum.GetValues<MovementType>()
                 .First(value => value != MovementType.Unknown);
@@ -189,7 +192,7 @@ namespace Moka.Tests.Services
 
             var origin = new Store { Name = "Origin Store" };
             var destination = new Store { Name = "Destination Store" };
-            
+
 
             context.Stores.AddRange(origin, destination);
             await context.SaveChangesAsync();
@@ -198,9 +201,9 @@ namespace Moka.Tests.Services
             context.Machines.Add(machine);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -239,9 +242,9 @@ namespace Moka.Tests.Services
             context.Stores.AddRange(origin, destination);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             // Use an ID that does not exist in the database.
             var nonExistentMachineId = 9999;
@@ -267,7 +270,7 @@ namespace Moka.Tests.Services
                 () => service.CreateTransactionAsync(dto));
 
             Assert.Equal("One or more machines do not exist.", exception.Message);
-            
+
             // Verify that no transaction was saved.
             Assert.Equal(0, await context.Transactions.CountAsync());
         }
@@ -284,9 +287,9 @@ namespace Moka.Tests.Services
             context.Stores.Add(origin);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             const int nonExistentStoreId = 9999;
 
@@ -331,9 +334,9 @@ namespace Moka.Tests.Services
             context.Stores.Add(store);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -386,9 +389,9 @@ namespace Moka.Tests.Services
             context.Machines.Add(machine);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -441,9 +444,9 @@ namespace Moka.Tests.Services
             context.Machines.Add(machine);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -487,9 +490,9 @@ namespace Moka.Tests.Services
             context.Stores.AddRange(origin, destination);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -527,9 +530,9 @@ namespace Moka.Tests.Services
             context.Stores.AddRange(origin, destination);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -573,9 +576,9 @@ namespace Moka.Tests.Services
             context.Stores.AddRange(origin, destination);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -628,9 +631,9 @@ namespace Moka.Tests.Services
             context.Machines.Add(machine);
             await context.SaveChangesAsync();
 
-            var service = new TransactionService(
+            var service = new TransactionServiceClass(
                 context,
-                NullLogger<TransactionService>.Instance);
+                NullLogger<TransactionServiceClass>.Instance);
 
             var dto = new CreateTransactionDto
             {
@@ -671,6 +674,5 @@ namespace Moka.Tests.Services
             Assert.Equal(origin.Id, savedTransaction.OriginId);
             Assert.Equal(destination.Id, savedTransaction.DestinationId);
         }
-
     }
 }
