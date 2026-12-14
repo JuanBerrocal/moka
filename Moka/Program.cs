@@ -27,6 +27,7 @@ builder.Services.AddCors(options =>
         });
 });
 
+builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<TransactionService>();
 
 var app = builder.Build();
