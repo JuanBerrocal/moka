@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Moka.Data;
 using Moka.DTOs;
+using Moka.Exceptions;
 using Moka.Models;
 using Moka.Models.Enums;
 using System.ComponentModel.DataAnnotations;
@@ -244,5 +245,162 @@ namespace Moka.Services
             return machine;
         }
 
+        public async Task<MachineDto> CreateMachineAsync(
+    CreateMachineDto dto,
+    CancellationToken cancellationToken = default)
+        {
+            if (dto == null)
+                throw new ValidationException("Machine data cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(dto.Model))
+                throw new ValidationException("Machine model is required.");
+
+            if (dto.StoreId <= 0)
+                throw new ValidationException("StoreId must be greater than zero.");
+
+            var storeExists = await _context.Stores
+                .AnyAsync(s => s.Id == dto.StoreId, cancellationToken);
+
+            if (!storeExists)
+                throw new ValidationException(
+                    $"Store with ID {dto.StoreId} does not exist.");
+
+            if (!Enum.IsDefined(typeof(MachineType), dto.Type))
+                throw new ValidationException("Invalid machine type.");
+
+            if (!Enum.IsDefined(typeof(MachineState), dto.State))
+                throw new ValidationException("Invalid machine state.");
+
+            var machine = new Machine
+            {
+                Model = dto.Model.Trim().ToUpperInvariant(),
+                Serial = NormalizeUpper(dto.Serial),
+                SapCode = NormalizeUpper(dto.SapCode),
+                Asset = NormalizeUpper(dto.Asset),
+                Type = dto.Type,
+                PurchaseDate = dto.PurchaseDate,
+                State = dto.State,
+                StoreId = dto.StoreId,
+                Assignment = NormalizeUpper(dto.Assignment),
+                IsExternal = dto.IsExternal,
+                Notes = dto.Notes?.Trim()
+            };
+
+            _context.Machines.Add(machine);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Machine {MachineId} created successfully.",
+                machine.Id);
+
+            return new MachineDto
+            {
+                Id = machine.Id,
+                Model = machine.Model,
+                Serial = machine.Serial,
+                SapCode = machine.SapCode,
+                Asset = machine.Asset,
+                Type = machine.Type,
+                PurchaseDate = machine.PurchaseDate,
+                State = machine.State,
+                StoreId = machine.StoreId,
+                Assignment = machine.Assignment,
+                IsExternal = machine.IsExternal,
+                Notes = machine.Notes
+            };
+        }
+
+        public async Task UpdateMachineAsync(
+        int id,
+        UpdateMachineDto dto,
+        CancellationToken cancellationToken = default)
+        {
+            if (id <= 0)
+                throw new ValidationException("Machine ID must be greater than zero.");
+
+            if (dto == null)
+                throw new ValidationException("Machine data cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(dto.Model))
+                throw new ValidationException("Machine model is required.");
+
+            if (!Enum.IsDefined(typeof(MachineType), dto.Type))
+                throw new ValidationException("Invalid machine type.");
+
+            if (!Enum.IsDefined(typeof(MachineState), dto.State))
+                throw new ValidationException("Invalid machine state.");
+
+            var machine = await _context.Machines
+                .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+            if (machine == null)
+            {
+                throw new NotFoundException(
+                    $"Machine with ID {id} was not found.");
+            }
+
+            machine.Model = dto.Model.Trim().ToUpperInvariant();
+            machine.Serial = NormalizeUpper(dto.Serial);
+            machine.SapCode = NormalizeUpper(dto.SapCode);
+            machine.Asset = NormalizeUpper(dto.Asset);
+            machine.Type = dto.Type;
+            machine.PurchaseDate = dto.PurchaseDate;
+            machine.State = dto.State;
+            machine.Assignment = NormalizeUpper(dto.Assignment);
+            machine.IsExternal = dto.IsExternal;
+            machine.Notes = dto.Notes?.Trim();
+
+            // StoreId is intentionally not modified.
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Machine {MachineId} updated successfully.",
+                id);
+        }
+
+
+        public async Task DeleteMachineAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            if (id <= 0)
+                throw new ValidationException(
+                    "Machine ID must be greater than zero.");
+
+            var machine = await _context.Machines
+                .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+            if (machine == null)
+            {
+                throw new NotFoundException(
+                    $"Machine with ID {id} was not found.");
+            }
+
+            var hasTransactions = await _context.TransactionLines
+                .AnyAsync(tl => tl.MachineId == id, cancellationToken);
+
+            if (hasTransactions)
+            {
+                throw new ValidationException(
+                    $"Machine with ID {id} cannot be deleted because it has transaction history.");
+            }
+
+            _context.Machines.Remove(machine);
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Machine {MachineId} deleted successfully.",
+                id);
+        }
+
+        private static string? NormalizeUpper(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? null
+                : value.Trim().ToUpperInvariant();
+        }
     }
+    
 }
