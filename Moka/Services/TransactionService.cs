@@ -68,17 +68,21 @@ namespace Moka.Services
                     "At least one transaction line is required.");
             }
 
-            if (dto.TransactionLines.Any(l => l.MachineId <= 0))
+            if (dto.TransactionLines.Any(l => l == null || l.MachineId <= 0))
+            {
                 throw new ValidationException(
-                    "Every MachineId must be positive.");
+                    "Every transaction line must contain a valid MachineId.");
+            }
 
             var machineIds = dto.TransactionLines
                 .Select(l => l.MachineId)
                 .ToList();
 
             if (machineIds.Distinct().Count() != machineIds.Count)
+            {
                 throw new ValidationException(
-                    "Every machine cannot appear more than once.");
+                    "Each machine can only appear once in a transaction.");
+            }
 
             // 3. Validate stores
 
@@ -112,10 +116,12 @@ namespace Moka.Services
                     warnings.Add(new TransactionWarning
                     {
                         MachineId = machine.Id,
+                        PreviousStoreId = machine.StoreId,
+                        ActualOriginId = dto.OriginId,
                         Message =
-                            $"Machine {machine.Id} is registered in " +
-                            $"store {machine.StoreId}, but the declared " +
-                            $"origin is store {dto.OriginId}."
+                            $"Machine {machine.Id} is registered in store " +
+                            $"{machine.StoreId}, but the declared origin is " +
+                            $"store {dto.OriginId}."
                     });
                 }
             }
@@ -205,7 +211,6 @@ namespace Moka.Services
             return date >= new DateOnly(2000, 1, 1)
                 && date <= DateOnly.FromDateTime(DateTime.Today);
         }
-
         public class CreateTransactionResult
         {
             public int TransactionId { get; set; }
@@ -215,6 +220,8 @@ namespace Moka.Services
         public class TransactionWarning
         {
             public int MachineId { get; set; }
+            public int PreviousStoreId { get; set; }
+            public int ActualOriginId { get; set; }
             public string Message { get; set; } = string.Empty;
         }
 

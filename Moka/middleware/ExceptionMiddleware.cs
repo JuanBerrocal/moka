@@ -48,7 +48,22 @@ namespace Moka.middleware
 
             return context.Response.WriteAsJsonAsync(problemDetails);
         }
+        private Task HandleConflictExceptionAsync(HttpContext context, ConflictException ex)
+        {
+            _logger.LogError(ex, "Item cant be deleted. It is being used by another entity.");
 
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            context.Response.ContentType = "application/json";
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Item cant be deleted",
+                Detail = ex.Message
+            };
+
+            return context.Response.WriteAsJsonAsync(problemDetails);
+        }
         private Task HandleExceptionAsync(HttpContext context, Exception ex)
         {
             _logger.LogError(ex, "An unexpected exception ocurred.");
@@ -82,6 +97,11 @@ namespace Moka.middleware
             {
 
                 await HandleNotFoundExceptionAsync(context, ex);
+            }
+            catch (ConflictException ex)
+            {
+
+                await HandleConflictExceptionAsync(context, ex);
             }
             catch (Exception ex)
             {

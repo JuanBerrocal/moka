@@ -1,51 +1,52 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Moka.Models;
-using Moka.Data;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using Moka.DTOs;
 using Moka.Services;
-using Microsoft.EntityFrameworkCore;
-using System.Threading;
-
-
 
 namespace Moka.Controllers
 {
     [ApiController]
-    [Route("api/[Controller]")]
+    [Route("api/[controller]")]
     public class TransactionsController : ControllerBase
     {
-
-        private readonly MokaDbContext _mokaDbContext;
-        private readonly ILogger<TransactionsController> _mokaLogger;
         private readonly TransactionService _transactionService;
+        private readonly ILogger<TransactionsController> _logger;
 
-        public TransactionsController(MokaDbContext mokaDbContext, ILogger<TransactionsController> mokaLogger, TransactionService transactionService)
+        public TransactionsController(
+            TransactionService transactionService,
+            ILogger<TransactionsController> logger)
         {
-            _mokaDbContext = mokaDbContext;
-
-            _mokaLogger = mokaLogger;
             _transactionService = transactionService;
+            _logger = logger;
         }
 
+        // GET: api/Transactions
         [HttpGet]
-        public async Task<ActionResult<PagedResult<TransactionDto>>> GetTransactions([FromQuery] TransactionQueryDto filters, CancellationToken cancellationToken)
+        public async Task<ActionResult<PagedResult<TransactionDto>>> GetTransactions(
+            [FromQuery] TransactionQueryDto filters,
+            CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation("Retrieving all transactions.");
+            _logger.LogInformation("Retrieving all transactions.");
 
-            var transactions = await _transactionService.GetTransactionsAsync(filters, cancellationToken);
+            var transactions = await _transactionService.GetTransactionsAsync(
+                filters,
+                cancellationToken);
+
             return Ok(transactions);
         }
 
+        // GET: api/Transactions/{id}
         [HttpGet("{id:int}")]
         public async Task<ActionResult<TransactionDto>> GetTransactionById(
             int id,
             CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation(
+            _logger.LogInformation(
                 "Retrieving transaction {TransactionId}.", id);
 
             var transaction = await _transactionService.GetTransactionByIdAsync(
-                id, cancellationToken);
+                id,
+                cancellationToken);
 
             if (transaction == null)
                 return NotFound();
@@ -53,20 +54,23 @@ namespace Moka.Controllers
             return Ok(transaction);
         }
 
-
+        // POST: api/Transactions
         [HttpPost]
-        public async Task<ActionResult<TransactionService.CreateTransactionResult>> CreateTransaction([FromBody]CreateTransactionDto transactionDto, CancellationToken cancellationToken)
+        public async Task<ActionResult<TransactionService.CreateTransactionResult>>
+            CreateTransaction(
+                [FromBody] CreateTransactionDto transactionDto,
+                CancellationToken cancellationToken)
         {
+            _logger.LogInformation("Creating a new transaction.");
 
-            _mokaLogger.LogInformation("Creating a new transaction.");
+            var result = await _transactionService.CreateTransactionAsync(
+                transactionDto,
+                cancellationToken);
 
-            var result = await _transactionService.CreateTransactionAsync(transactionDto, cancellationToken);
-                        
             return CreatedAtAction(
                 nameof(GetTransactionById),
                 new { id = result.TransactionId },
                 result);
         }
-        
     }
 }

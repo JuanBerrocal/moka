@@ -1,17 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Logging.Abstractions;
-using Moka.DTOs;
 using Moka.DTOs;
 using Moka.Models;
-using Moka.Models;
 using Moka.Models.Enums;
-using Moka.Models.Enums;
-using Moka.Tests.Infrastructure;
 using Moka.Tests.Infrastructure;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;

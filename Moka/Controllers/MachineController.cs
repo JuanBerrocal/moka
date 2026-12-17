@@ -1,219 +1,121 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Moka.Data;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using Moka.DTOs;
-using Moka.Models;
-using Moka.Models.Enums;
 using Moka.Services;
-using System.Reflection.Metadata.Ecma335;
 
 namespace Moka.Controllers
 {
     [ApiController]
-    [Route("api/[Controller]")]
+    [Route("api/[controller]")]
     public class MachinesController : ControllerBase
     {
-
-        private readonly MokaDbContext _mokaDbContext;
-        private ILogger<MachinesController> _mokaLogger;
+        private readonly MachineService _machineService;
         private readonly TransactionService _transactionService;
+        private readonly ILogger<MachinesController> _logger;
 
-        public MachinesController(MokaDbContext mokaDbContext, ILogger<MachinesController> logger, TransactionService transactionService) {
-
-            _mokaDbContext = mokaDbContext;
-            _mokaLogger = logger;
+        public MachinesController(
+            MachineService machineService,
+            TransactionService transactionService,
+            ILogger<MachinesController> logger)
+        {
+            _machineService = machineService;
             _transactionService = transactionService;
-
+            _logger = logger;
         }
 
+        // GET: api/Machines
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<MachineDto>>> GetMachines() {
-            IQueryable<Machine> query = _mokaDbContext.Machines.AsNoTracking();
-
-            var machines = await query.Select(m => new MachineDto {
-                Id = m.Id,
-                Model = m.Model,
-                Serial = m.Serial,
-                SapCode = m.SapCode,
-                Asset = m.Asset,
-                Type = m.Type,
-                PurchaseDate = m.PurchaseDate,
-                State = m.State,
-                StoreId = m.StoreId,
-                Assignment = m.Assignment,
-                IsExternal = m.IsExternal,
-                Notes = m.Notes
-            }).ToListAsync();
-
-            var result = machines;
+        public async Task<ActionResult<PagedResult<MachineDto>>> GetMachines(
+            [FromQuery] MachineQueryDto query,
+            CancellationToken cancellationToken)
+        {
+            var result = await _machineService.GetMachinesAsync(
+                query,
+                cancellationToken);
 
             return Ok(result);
         }
 
-        [HttpGet("{id}")]
-        public async Task<ActionResult<MachineDto>> GetMachineById(int id)
-        {
-
-            _mokaLogger.LogWarning("Looking for machine {id}", id);
-            var machine = await _mokaDbContext.Machines.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
-
-            if (machine == null)
-            {
-                _mokaLogger.LogInformation("Machine {id} not found.", id);
-                return NotFound(new { message = "Machine not found." });
-            }
-
-            var result = new MachineDto {
-                Id = machine.Id,
-                Model = machine.Model,
-                Serial = machine.Serial,
-                SapCode = machine.SapCode,
-                Asset = machine.Asset,
-                Type = machine.Type,
-                PurchaseDate = machine.PurchaseDate,
-                State = machine.State,
-                StoreId = machine.StoreId,
-                Assignment = machine.Assignment,
-                IsExternal = machine.IsExternal,
-                Notes = machine.Notes
-            };
-
-            return Ok(result);
-        }
-
-        [HttpPost]
-        public async Task<ActionResult<MachineDto>> CreateMachine(CreateMachineDto machine) {
-
-            _mokaLogger.LogInformation("Creating a new machine.");
-
-            var newMachine = new Machine {
-                Model = machine.Model.Trim().ToUpper(),
-                Serial = machine.Serial?.Trim().ToUpper(),
-                SapCode = machine.SapCode?.Trim().ToUpper(),
-                Asset = machine.Asset?.Trim().ToUpper(),
-                Type = machine.Type,
-                PurchaseDate = machine.PurchaseDate,
-                State = machine.State,
-                StoreId = machine.StoreId,
-                Assignment = machine.Assignment?.Trim().ToUpper(),
-                IsExternal = machine.IsExternal,
-                Notes = machine.Notes?.Trim()
-            };
-
-            _mokaDbContext.Add(newMachine);
-
-            await _mokaDbContext.SaveChangesAsync();
-
-            var result = new MachineDto { 
-                Id = newMachine.Id,
-                Model = newMachine.Model,
-                Serial = newMachine.Serial,
-                SapCode = newMachine.SapCode,
-                Asset = newMachine.Asset,
-                Type = newMachine.Type,
-                PurchaseDate = newMachine.PurchaseDate,
-                State = newMachine.State,
-                StoreId = newMachine.StoreId,
-                Assignment = newMachine.Assignment,
-                IsExternal = newMachine.IsExternal,
-                Notes = newMachine.Notes?.Trim()
-            };
-
-            return CreatedAtAction(nameof(GetMachineById), new { id = newMachine.Id}, result);
-        }
-
-        [HttpPut("{id}")]
-        public async Task<ActionResult> UpdateMachine(int id, UpdateMachineDto updatedMachine)
-        {
-            _mokaLogger.LogWarning("Updating machine {id}", id);
-
-            var machine = await _mokaDbContext.Machines.FindAsync(id);
-
-            if (machine == null)
-            {
-                _mokaLogger.LogWarning("Machine {id} to be updated not found.", id);
-                return NotFound();
-            }
-
-            machine.Model = updatedMachine.Model.Trim().ToUpper();
-            machine.Serial = updatedMachine.Serial;
-            machine.SapCode = updatedMachine.SapCode?.Trim().ToUpper();
-            machine.Asset = updatedMachine.Asset?.Trim().ToUpper();
-            machine.Type = updatedMachine.Type;
-            machine.PurchaseDate = updatedMachine.PurchaseDate;
-            machine.State = updatedMachine.State;
-            machine.Assignment = updatedMachine.Assignment?.Trim().ToUpper();
-            machine.IsExternal = updatedMachine.IsExternal;
-            machine.Notes = updatedMachine.Notes?.Trim();
-
-            _mokaDbContext.Update(machine);
-
-            await _mokaDbContext.SaveChangesAsync();
-            _mokaLogger.LogInformation("Machine {Id} updated", id);
-            return NoContent();
-        }
-
-        [HttpDelete("{id:int}")]
-        public async Task<ActionResult> DeleteMachine(
+        // GET: api/Machines/{id}
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<MachineDto>> GetMachineById(
             int id,
             CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation("Deleting machine {MachineId}.", id);
-
-            if (id <= 0)
-                return BadRequest("Invalid machine ID.");
-
-            var machine = await _mokaDbContext.Machines
-                .FindAsync(new object[] { id }, cancellationToken);
+            var machine = await _machineService.GetMachineByIdAsync(
+                id,
+                cancellationToken);
 
             if (machine == null)
-            {
-                _mokaLogger.LogWarning(
-                    "Machine {MachineId} to be deleted not found.", id);
+                return NotFound(new
+                {
+                    message = $"Machine {id} not found."
+                });
 
-                return NotFound();
-            }
+            return Ok(machine);
+        }
 
-            // Check whether the machine appears in historical transactions.
-            var hasTransactions = await _mokaDbContext.TransactionLines
-                .AnyAsync(tl => tl.MachineId == id, cancellationToken);
+        // POST: api/Machines
+        [HttpPost]
+        public async Task<ActionResult<MachineDto>> CreateMachine(
+            CreateMachineDto machineDto,
+            CancellationToken cancellationToken)
+        {
+            var result = await _machineService.CreateMachineAsync(
+                machineDto,
+                cancellationToken);
 
-            if (hasTransactions)
-            {
-                _mokaLogger.LogWarning(
-                    "Machine {MachineId} cannot be deleted because it has transaction history.",
-                    id);
+            return CreatedAtAction(
+                nameof(GetMachineById),
+                new { id = result.Id },
+                result);
+        }
 
-                return Conflict(
-                    "Cannot delete this machine because it is referenced by historical transactions.");
-            }
-
-            _mokaDbContext.Machines.Remove(machine);
-
-            await _mokaDbContext.SaveChangesAsync(cancellationToken);
-
-            _mokaLogger.LogInformation("Machine {MachineId} deleted.", id);
+        // PUT: api/Machines/{id}
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> UpdateMachine(
+            int id,
+            UpdateMachineDto updatedMachineDto,
+            CancellationToken cancellationToken)
+        {
+            await _machineService.UpdateMachineAsync(
+                id,
+                updatedMachineDto,
+                cancellationToken);
 
             return NoContent();
         }
 
-
-        [HttpGet("Transactions/{machineId:int}")]
-        public async Task<ActionResult<List<TransactionDto>>> GetTransactionsByMachineId(
-            int machineId,
+        // DELETE: api/Machines/{id}
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteMachine(
+            int id,
             CancellationToken cancellationToken)
         {
-            _mokaLogger.LogInformation(
+            await _machineService.DeleteMachineAsync(
+                id,
+                cancellationToken);
+
+            return NoContent();
+        }
+
+        // GET: api/Machines/Transactions/{machineId}
+        [HttpGet("Transactions/{machineId:int}")]
+        public async Task<ActionResult<List<TransactionDto>>>
+            GetTransactionsByMachineId(
+                int machineId,
+                CancellationToken cancellationToken)
+        {
+            _logger.LogInformation(
                 "Retrieving transactions for machine {MachineId}.",
                 machineId);
 
-            var transactions = await _transactionService.GetTransactionsByMachineIdAsync(
-                machineId,
-                cancellationToken);
+            var transactions =
+                await _transactionService.GetTransactionsByMachineIdAsync(
+                    machineId,
+                    cancellationToken);
 
             return Ok(transactions);
         }
-
     }
 }

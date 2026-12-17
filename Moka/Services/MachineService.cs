@@ -359,14 +359,15 @@ namespace Moka.Services
                 id);
         }
 
-
         public async Task DeleteMachineAsync(
             int id,
             CancellationToken cancellationToken = default)
         {
             if (id <= 0)
+            {
                 throw new ValidationException(
                     "Machine ID must be greater than zero.");
+            }
 
             var machine = await _context.Machines
                 .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
@@ -382,7 +383,7 @@ namespace Moka.Services
 
             if (hasTransactions)
             {
-                throw new ValidationException(
+                throw new ConflictException(
                     $"Machine with ID {id} cannot be deleted because it has transaction history.");
             }
 
@@ -393,6 +394,54 @@ namespace Moka.Services
             _logger.LogInformation(
                 "Machine {MachineId} deleted successfully.",
                 id);
+        }
+
+        public async Task<List<MachineDto>> GetMachinesByStoreIdAsync(
+    int storeId,
+    CancellationToken cancellationToken = default)
+        {
+            if (storeId <= 0)
+            {
+                throw new ValidationException(
+                    "Store ID must be greater than zero.");
+            }
+
+            var storeExists = await _context.Stores
+                .AnyAsync(s => s.Id == storeId, cancellationToken);
+
+            if (!storeExists)
+            {
+                throw new NotFoundException(
+                    $"Store with ID {storeId} was not found.");
+            }
+
+            var machines = await _context.Machines
+                .AsNoTracking()
+                .Where(m => m.StoreId == storeId)
+                .OrderBy(m => m.Id)
+                .Select(m => new MachineDto
+                {
+                    Id = m.Id,
+                    Model = m.Model,
+                    Serial = m.Serial,
+                    SapCode = m.SapCode,
+                    Asset = m.Asset,
+                    Type = m.Type,
+                    PurchaseDate = m.PurchaseDate,
+                    State = m.State,
+                    StoreId = m.StoreId,
+                    Assignment = m.Assignment,
+                    IsExternal = m.IsExternal,
+                    Notes = m.Notes
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Retrieved {MachineCount} machines for store {StoreId}.",
+                machines.Count,
+                storeId);
+
+            return machines;
         }
 
         private static string? NormalizeUpper(string? value)

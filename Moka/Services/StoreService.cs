@@ -281,38 +281,6 @@ namespace Moka.Services
             return StoreDeletionResult.Deleted;
         }
 
-        // GET: api/Stores/{id}/machines
-        public async Task<List<MachineDto>> GetMachinesByStoreIdAsync(
-            int storeId,
-            CancellationToken cancellationToken = default)
-        {
-            if (storeId <= 0)
-                throw new ValidationException("Invalid store ID.");
-
-            var storeExists = await _context.Stores
-                .AnyAsync(
-                    s => s.Id == storeId,
-                    cancellationToken);
-
-            if (!storeExists)
-                throw new NotFoundException("Store not found.");
-
-            var machines = await _context.Machines
-                .AsNoTracking()
-                .Where(m => m.StoreId == storeId)
-                .OrderBy(m => m.Id)
-                .Select(m => new MachineDto
-                {
-                    Id = m.Id,
-                    StoreId = m.StoreId
-
-                    // Add the remaining properties from your MachineDto.
-                })
-                .ToListAsync(cancellationToken);
-
-            return machines;
-        }
-
         private static StoreDto MapToDto(Store store)
         {
             return new StoreDto

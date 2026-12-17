@@ -12,15 +12,19 @@ namespace Moka.Controllers
     {
         private readonly StoreService _storeService;
         private readonly TransactionService _transactionService;
+        private readonly MachineService _machineService;
         private readonly ILogger<StoreController> _logger;
 
         public StoreController(
             StoreService storeService,
             TransactionService transactionService,
+            MachineService machineService,
             ILogger<StoreController> logger)
         {
             _storeService = storeService;
             _transactionService = transactionService;
+            _machineService = machineService;
+
             _logger = logger;
         }
 
@@ -173,7 +177,7 @@ namespace Moka.Controllers
                 "Retrieving machines for store {StoreId}.", id);
 
             var machines =
-                await _storeService.GetMachinesByStoreIdAsync(
+                await _machineService.GetMachinesByStoreIdAsync(
                     id,
                     cancellationToken);
 
