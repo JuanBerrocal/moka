@@ -222,7 +222,7 @@ namespace moka.Tests.Services.TransactionService
             // ACT + ASSERT
             var exception = await Assert.ThrowsAsync<ValidationException>(() => service.CreateTransactionAsync(dto));
 
-            Assert.Equal("Every machine cannot appear more than once.", exception.Message);
+            Assert.Equal("Each machine can only appear once in a transaction.", exception.Message);
 
             // Verify that no transaction was saved.
             Assert.Equal(0, await context.Transactions.CountAsync());
@@ -555,7 +555,7 @@ namespace moka.Tests.Services.TransactionService
                 () => service.CreateTransactionAsync(dto));
 
             Assert.Equal(
-                "Every MachineId must be positive.",
+                "Every transaction line must contain a valid MachineId.",
                 exception.Message);
 
             // Verify that no transaction was saved.
@@ -601,7 +601,7 @@ namespace moka.Tests.Services.TransactionService
                 () => service.CreateTransactionAsync(dto));
 
             Assert.Equal(
-                "Every MachineId must be positive.",
+                "Every transaction line must contain a valid MachineId.",
                 exception.Message);
 
             // Verify that no transaction was saved.
@@ -674,5 +674,7 @@ namespace moka.Tests.Services.TransactionService
             Assert.Equal(origin.Id, savedTransaction.OriginId);
             Assert.Equal(destination.Id, savedTransaction.DestinationId);
         }
+
+
     }
 }
