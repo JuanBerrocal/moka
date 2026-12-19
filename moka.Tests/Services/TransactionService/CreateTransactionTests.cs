@@ -675,6 +675,249 @@ namespace moka.Tests.Services.TransactionService
             Assert.Equal(destination.Id, savedTransaction.DestinationId);
         }
 
+        [Fact]
+        public async Task CreateTransaction_LocationMismatch_ReturnsWarningWithCorrectDetails()
+        {
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin" };
+            var destination = new Store { Name = "Destination" };
+            var previousStore = new Store { Name = "Previous" };
+
+            context.Stores.AddRange(origin, destination, previousStore);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "MACHINE A",
+                StoreId = previousStore.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = MovementType.Transfer,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    new() { MachineId = machine.Id }
+                }
+            };
+
+            var result = await service.CreateTransactionAsync(dto);
+
+            Assert.Single(result.Warnings);
+
+            var warning = result.Warnings[0];
+
+            Assert.Equal(machine.Id, warning.MachineId);
+            Assert.Equal(previousStore.Id, warning.PreviousStoreId);
+            Assert.Equal(origin.Id, warning.ActualOriginId);
+
+            Assert.Contains(previousStore.Id.ToString(), warning.Message);
+            Assert.Contains(origin.Id.ToString(), warning.Message);
+
+            // The machine must still be moved to the destination.
+            Assert.Equal(destination.Id, machine.StoreId);
+        }
+
+        [Fact]
+        public async Task CreateTransaction_MatchingLocation_ReturnsNoWarnings()
+        {
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin" };
+            var destination = new Store { Name = "Destination" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "MACHINE A",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = MovementType.Transfer,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    new() { MachineId = machine.Id }
+                }
+            };
+
+            var result = await service.CreateTransactionAsync(dto);
+
+            Assert.Empty(result.Warnings);
+            Assert.Equal(destination.Id, machine.StoreId);
+        }
+
+        [Fact]
+        public async Task CreateTransaction_MultipleLocationMismatches_ReturnsSeparateWarnings()
+        {
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin" };
+            var destination = new Store { Name = "Destination" };
+            var previousStore1 = new Store { Name = "Previous 1" };
+            var previousStore2 = new Store { Name = "Previous 2" };
+
+            context.Stores.AddRange(
+                origin,
+                destination,
+                previousStore1,
+                previousStore2);
+
+            await context.SaveChangesAsync();
+
+            var machine1 = new Machine
+            {
+                Model = "MACHINE A",
+                StoreId = previousStore1.Id
+            };
+
+            var machine2 = new Machine
+            {
+                Model = "MACHINE B",
+                StoreId = previousStore2.Id
+            };
+
+            context.Machines.AddRange(machine1, machine2);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = MovementType.Transfer,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    new() { MachineId = machine1.Id },
+                    new() { MachineId = machine2.Id }
+                }
+            };
+
+            var result = await service.CreateTransactionAsync(dto);
+
+            Assert.Equal(2, result.Warnings.Count);
+
+            var warning1 = result.Warnings.Single(
+                w => w.MachineId == machine1.Id);
+
+            var warning2 = result.Warnings.Single(
+                w => w.MachineId == machine2.Id);
+
+            Assert.Equal(previousStore1.Id, warning1.PreviousStoreId);
+            Assert.Equal(origin.Id, warning1.ActualOriginId);
+
+            Assert.Equal(previousStore2.Id, warning2.PreviousStoreId);
+            Assert.Equal(origin.Id, warning2.ActualOriginId);
+
+            // Both machines must move to the destination.
+            Assert.Equal(destination.Id, machine1.StoreId);
+            Assert.Equal(destination.Id, machine2.StoreId);
+        }
+
+        [Fact]
+        public async Task CreateTransaction_NullTransactionLine_ThrowsValidationException()
+        {
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin" };
+            var destination = new Store { Name = "Destination" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = MovementType.Transfer,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    null!
+                }
+            };
+
+            await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+        }
+
+        [Fact]
+        public async Task CreateTransaction_DuplicateMachineIds_ThrowsValidationException()
+        {
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store { Name = "Origin" };
+            var destination = new Store { Name = "Destination" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "MACHINE A",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = MovementType.Transfer,
+                TransactionLines = new List<CreateTransactionLineDto>
+                {
+                    new() { MachineId = machine.Id },
+                    new() { MachineId = machine.Id }
+                }
+            };
+
+            await Assert.ThrowsAsync<ValidationException>(
+                () => service.CreateTransactionAsync(dto));
+        }
 
     }
 }
