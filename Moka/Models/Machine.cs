@@ -18,6 +18,7 @@ namespace Moka.Models
         public string? Assignment { get; set; }
         public bool IsExternal { get; set; }
         public string? Notes { get; set; } = null;
+        public byte[] RowVersion { get; set; } = null!;
     }
     
 }

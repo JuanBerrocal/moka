@@ -183,11 +183,11 @@ namespace Moka.Services
             }
             catch (DbUpdateConcurrencyException ex)
             {
-                _logger.LogWarning(
-                    ex,
-                    "Concurrency conflict creating transaction.");
+                _logger.LogWarning(ex, "Concurrency conflict creating transaction.");
 
-                throw;
+                throw new ConflictException(
+                    "One or more machines were modified by another operation. " +
+                    "Please reload the machine information and try again.");
             }
             catch (Exception ex)
             {

@@ -28,6 +28,20 @@ namespace Moka.Data
                 .HasForeignKey(t => t.StoreId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // RowVersion configuration for both SQL Server and SQLite
+            var rowVersion = modelBuilder.Entity<Machine>().Property(m => m.RowVersion);
+
+            if (Database.IsSqlServer())
+            {
+                rowVersion.IsRowVersion();
+            }
+            else if (Database.IsSqlite())
+            {
+                rowVersion
+                    .IsConcurrencyToken()
+                    .ValueGeneratedNever();
+            }
+
             modelBuilder.Entity<Transaction>()
                 .HasOne(t => t.Origin)
                 .WithMany()
@@ -54,6 +68,39 @@ namespace Moka.Data
 
             modelBuilder.Entity<TransactionLine>()
                 .HasKey(tl => new { tl.TransactionId, tl.LineId });
+        }
+        private void UpdateSqliteMachineRowVersions()
+        {
+            if (!Database.IsSqlite())
+                return;
+
+            var entries = ChangeTracker.Entries<Machine>()
+                .Where(e =>
+                    e.State == EntityState.Added ||
+                    e.State == EntityState.Modified);
+
+            foreach (var entry in entries)
+            {
+                entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+            }
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            UpdateSqliteMachineRowVersions();
+
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+        {
+            UpdateSqliteMachineRowVersions();
+
+            return base.SaveChangesAsync(
+                acceptAllChangesOnSuccess,
+                cancellationToken);
         }
     }
 }
