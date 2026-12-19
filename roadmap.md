@@ -157,17 +157,18 @@
   - [x] Test machine transaction history.
   - [x] Test store transactions and machines endpoints.
 - [ ] 2. Set up automated testing
-  - [ ] Create a Moka.Tests project.
-  - [ ] Configure xUnit and a test database (SQLite).
-  - [ ] Write integration tests for transaction creation.
-  - [ ] Test validation errors and warning scenarios.
-  - [ ] Test machine updates and deletion rules.
+  - [x] Create a Moka.Tests project.
+  - [x] Configure xUnit and a test database (SQLite).
+  - [x] Write integration tests for transaction creation.
+  - [x] Test validation errors and warning scenarios.
+  - [x] Test machine updates and deletion rules.
 - [ ] 3. Review and refine the backend
-  - [ ] Review controllers and services.
-  - [ ] Check validation and error handling.
-  - [ ] Review database relationships and delete restrictions.
-  - [ ] Fix any bugs found during testing.
+  - [x] Review controllers and services.
+  - [x] Check validation and error handling.
+  - [x] Review database relationships and delete restrictions.
+  - [x] Fix any bugs found during testing.
   - [ ] Review logging and API responses.
+  - [ ] Implement machine concurrency checks to prevent simultaneous updates.
 - [ ] 4. Develop the frontend
   - [ ] Choose and set up the frontend structure.
   - [ ] Implement store management.
