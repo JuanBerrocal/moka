@@ -168,7 +168,7 @@
   - [x] Review database relationships and delete restrictions.
   - [x] Fix any bugs found during testing.
   - [ ] Review logging and API responses.
-  - [ ] Implement machine concurrency checks to prevent simultaneous updates.
+  - [x] Implement machine concurrency checks to prevent simultaneous updates.
 - [ ] 4. Develop the frontend
   - [ ] Choose and set up the frontend structure.
   - [ ] Implement store management.

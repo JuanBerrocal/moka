@@ -1,16 +1,17 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moka.DTOs;
+using Moka.Exceptions;
 using Moka.Models;
 using Moka.Models.Enums;
 using Moka.Tests.Infrastructure;
-using TransactionServiceClass = Moka.Services.TransactionService;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.ComponentModel.DataAnnotations;
+using TransactionServiceClass = Moka.Services.TransactionService;
 
 namespace moka.Tests.Services.TransactionService
 {
@@ -917,6 +918,92 @@ namespace moka.Tests.Services.TransactionService
 
             await Assert.ThrowsAsync<ValidationException>(
                 () => service.CreateTransactionAsync(dto));
+        }
+
+        [Fact]
+        public async Task CreateTransactionAsync_ConcurrentMachineUpdate_ThrowsConflictException()
+        {
+            // Arrange
+            await using var database = await TestDatabase.CreateAsync();
+            await using var context = database.CreateContext();
+
+            var origin = new Store
+            {
+                Name = "Origin"
+            };
+
+            var destination = new Store
+            {
+                Name = "Destination"
+            };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "ORIGINAL MODEL",
+                StoreId = origin.Id
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            var service = new TransactionServiceClass(
+                context,
+                NullLogger<TransactionServiceClass>.Instance);
+
+            var dto = new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = new DateOnly(2026, 1, 15),
+                MovementType = Enum.GetValues<MovementType>()
+                    .First(value => Convert.ToInt32(value) != 0),
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = machine.Id
+            }
+        }
+            };
+
+            // Simulate another operation updating the machine
+            // immediately before this context saves the transaction.
+            context.SavingChanges += (_, _) =>
+            {
+                using var competingContext = database.CreateContext();
+
+                var competingMachine = competingContext.Machines
+                    .Single(m => m.Id == machine.Id);
+
+                competingMachine.Model = "UPDATED BY ANOTHER OPERATION";
+
+                competingContext.SaveChanges();
+            };
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ConflictException>(
+                () => service.CreateTransactionAsync(dto));
+
+            // Assert
+            Assert.Equal(
+                "One or more machines were modified by another operation. " +
+                "Please reload the machine information and try again.",
+                exception.Message);
+
+            await using var verificationContext = database.CreateContext();
+
+            var savedMachine = await verificationContext.Machines
+                .SingleAsync(m => m.Id == machine.Id);
+
+            Assert.Equal("UPDATED BY ANOTHER OPERATION", savedMachine.Model);
+
+            Assert.Equal(
+                0,
+                await verificationContext.Transactions.CountAsync());
         }
 
     }
