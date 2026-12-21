@@ -100,7 +100,7 @@ namespace Moka.Controllers
         }
 
         // GET: api/Machines/Transactions/{machineId}
-        [HttpGet("Transactions/{machineId:int}")]
+        [HttpGet("{machineId:int}/transactions")]
         public async Task<ActionResult<List<TransactionDto>>>
             GetTransactionsByMachineId(
                 int machineId,

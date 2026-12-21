@@ -49,7 +49,7 @@ namespace Moka.Controllers
                 cancellationToken);
 
             if (transaction == null)
-                return NotFound();
+                return NotFound(new { message = $"Transaction {id} not found." });
 
             return Ok(transaction);
         }
