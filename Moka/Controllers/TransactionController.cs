@@ -56,7 +56,7 @@ namespace Moka.Controllers
 
         // POST: api/Transactions
         [HttpPost]
-        public async Task<ActionResult<TransactionService.CreateTransactionResult>>
+        public async Task<ActionResult<CreateTransactionResult>>
             CreateTransaction(
                 [FromBody] CreateTransactionDto transactionDto,
                 CancellationToken cancellationToken)
@@ -66,6 +66,10 @@ namespace Moka.Controllers
             var result = await _transactionService.CreateTransactionAsync(
                 transactionDto,
                 cancellationToken);
+
+            _logger.LogInformation(
+                "Transaction {TransactionId} created successfully.",
+                result.TransactionId);
 
             return CreatedAtAction(
                 nameof(GetTransactionById),

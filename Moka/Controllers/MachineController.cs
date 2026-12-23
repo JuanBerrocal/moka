@@ -58,9 +58,11 @@ namespace Moka.Controllers
         // POST: api/Machines
         [HttpPost]
         public async Task<ActionResult<MachineDto>> CreateMachine(
-            CreateMachineDto machineDto,
+            [FromBody] CreateMachineDto machineDto,
             CancellationToken cancellationToken)
         {
+            _logger.LogInformation("Creating a new machine.");
+
             var result = await _machineService.CreateMachineAsync(
                 machineDto,
                 cancellationToken);
@@ -75,9 +77,11 @@ namespace Moka.Controllers
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateMachine(
             int id,
-            UpdateMachineDto updatedMachineDto,
+            [FromBody] UpdateMachineDto updatedMachineDto,
             CancellationToken cancellationToken)
         {
+            _logger.LogInformation("Updating machine {MachineId}.", id);
+
             await _machineService.UpdateMachineAsync(
                 id,
                 updatedMachineDto,
@@ -92,6 +96,8 @@ namespace Moka.Controllers
             int id,
             CancellationToken cancellationToken)
         {
+            _logger.LogInformation("Deleting machine {MachineId}.", id);
+
             await _machineService.DeleteMachineAsync(
                 id,
                 cancellationToken);

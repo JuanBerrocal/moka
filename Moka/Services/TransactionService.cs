@@ -211,20 +211,7 @@ namespace Moka.Services
             return date >= new DateOnly(2000, 1, 1)
                 && date <= DateOnly.FromDateTime(DateTime.Today);
         }
-        public class CreateTransactionResult
-        {
-            public int TransactionId { get; set; }
-            public List<TransactionWarning> Warnings { get; set; } = new();
-        }
-
-        public class TransactionWarning
-        {
-            public int MachineId { get; set; }
-            public int PreviousStoreId { get; set; }
-            public int ActualOriginId { get; set; }
-            public string Message { get; set; } = string.Empty;
-        }
-
+        
         public async Task<PagedResult<TransactionDto>> GetTransactionsAsync(
             TransactionQueryDto filters,
             CancellationToken cancellationToken = default)
