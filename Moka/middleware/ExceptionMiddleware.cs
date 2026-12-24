@@ -17,7 +17,7 @@ namespace Moka.middleware
         }
         private Task HandleValidationExceptionAsync(HttpContext context, ValidationException ex)
         {
-            _logger.LogError(ex, "A data validation exception ocurred.");
+            _logger.LogWarning("A data validation exception ocurred: {Message}", ex.Message);
 
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             context.Response.ContentType = "application/json";
