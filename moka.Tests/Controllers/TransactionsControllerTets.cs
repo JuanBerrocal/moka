@@ -600,11 +600,15 @@ namespace Moka.Tests.Controllers
             var createResponse = await client.PostAsJsonAsync(
                 "/api/Transactions", dto);
 
-            Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+            
+            var responseBody = await createResponse.Content.ReadAsStringAsync();
+            Assert.True(
+                createResponse.StatusCode == HttpStatusCode.Created,
+                $"Transaction creation failed. Status: {createResponse.StatusCode}. " +
+                $"Response: {responseBody}");
 
-            var createdResult = await createResponse.Content
-                .ReadFromJsonAsync<JsonElement>();
-
+            var createdResult = JsonSerializer.Deserialize<JsonElement>(responseBody);
+            
             var transactionId = createdResult
                 .GetProperty("transactionId")
                 .GetInt32();

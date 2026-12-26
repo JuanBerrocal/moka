@@ -8,6 +8,7 @@ using Moka.Models.Enums;
 using Moka.Tests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Moka.Tests.Controllers
 {
@@ -286,6 +287,159 @@ namespace Moka.Tests.Controllers
             Assert.True(await verificationContext.Stores
                 .AnyAsync(s => s.Id == storeId));
         }
+        [Fact]
+        public async Task DeleteStore_ReturnsConflict_WhenStoreHasTransactions()
+        {
+            using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
+
+            var dto = await CreateValidTransactionDtoAsync(factory);
+
+            using var client = factory.CreateClient();
+
+            var createResponse = await client.PostAsJsonAsync(
+                "/api/Transactions", dto);
+
+            var responseBody = await createResponse.Content.ReadAsStringAsync();
+            Assert.True(
+                createResponse.StatusCode == HttpStatusCode.Created,
+                $"Transaction creation failed. Status: {createResponse.StatusCode}. " +
+                $"Response: {responseBody}");
+            
+            var response = await client.DeleteAsync(
+                $"/api/Store/{dto.OriginId}");
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+            var message = await response.Content.ReadAsStringAsync();
+
+            Assert.Contains(
+                "Cannot delete this store because it is referenced by historical transactions.",
+                message);
+        }
+        [Fact]
+        public async Task GetStoreMachines_ReturnsMachines_WhenStoreHasMachines()
+        {
+            using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
+
+            var storeId = await CreateStoreAsync(factory, "STORE WITH MACHINES");
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<MokaDbContext>();
+
+                context.Machines.Add(new Machine
+                {
+                    Model = "TEST MACHINE",
+                    StoreId = storeId,
+                    Type = MachineType.Machine,
+                    State = MachineState.Ready
+                });
+
+                await context.SaveChangesAsync();
+            }
+
+            using var client = factory.CreateClient();
+
+            var response = await client.GetAsync(
+                $"/api/Store/{storeId}/machines");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var machines = await response.Content
+                .ReadFromJsonAsync<List<MachineDto>>();
+
+            Assert.NotNull(machines);
+            Assert.Single(machines);
+            Assert.Equal("TEST MACHINE", machines[0].Model);
+            Assert.Equal(storeId, machines[0].StoreId);
+        }
+        [Fact]
+        public async Task GetStoreMachines_ReturnsEmptyList_WhenStoreHasNoMachines()
+        {
+            using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
+
+            var storeId = await CreateStoreAsync(factory, "EMPTY STORE");
+
+            using var client = factory.CreateClient();
+
+            var response = await client.GetAsync(
+                $"/api/Store/{storeId}/machines");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var machines = await response.Content
+                .ReadFromJsonAsync<List<MachineDto>>();
+
+            Assert.NotNull(machines);
+            Assert.Empty(machines);
+        }
+        [Fact]
+        public async Task GetStoreTransactions_ReturnsTransactions_WhenStoreHasTransactions()
+        {
+            using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
+
+            var dto = await CreateValidTransactionDtoAsync(factory);
+
+            // Keep the document number within its maximum length.
+            dto.DocumentNumber = "STORE-TEST-001";
+
+            using var client = factory.CreateClient();
+
+            var createResponse = await client.PostAsJsonAsync(
+                "/api/Transactions", dto);
+
+            var responseBody = await createResponse.Content.ReadAsStringAsync();
+
+            Assert.True(
+                createResponse.StatusCode == HttpStatusCode.Created,
+                $"Transaction creation failed. Status: {createResponse.StatusCode}. " +
+                $"Response: {responseBody}");
+
+            var createdResult = JsonSerializer.Deserialize<JsonElement>(responseBody);
+
+            var transactionId = createdResult
+                .GetProperty("transactionId")
+                .GetInt32();
+
+            var response = await client.GetAsync(
+                $"/api/Store/{dto.OriginId}/transactions");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var transactions = await response.Content
+                .ReadFromJsonAsync<List<TransactionDto>>();
+
+            Assert.NotNull(transactions);
+            Assert.Contains(transactions, t => t.Id == transactionId);
+        }
+        [Fact]
+        public async Task GetStoreTransactions_ReturnsEmptyList_WhenStoreHasNoTransactions()
+        {
+            using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
+
+            var storeId = await CreateStoreAsync(
+                factory,
+                "STORE WITHOUT TRANSACTIONS");
+
+            using var client = factory.CreateClient();
+
+            var response = await client.GetAsync(
+                $"/api/Store/{storeId}/transactions");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var transactions = await response.Content
+                .ReadFromJsonAsync<List<TransactionDto>>();
+
+            Assert.NotNull(transactions);
+            Assert.Empty(transactions);
+        }
         private static async Task<int> CreateStoreAsync(
             CustomWebApplicationFactory factory,
             string name)
@@ -305,10 +459,52 @@ namespace Moka.Tests.Controllers
 
             return store.Id;
         }
-
         private class NotFoundResponse
         {
             public string Message { get; set; } = string.Empty;
+        }
+        private static async Task<CreateTransactionDto> CreateValidTransactionDtoAsync(
+            CustomWebApplicationFactory factory)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+
+            var context = scope.ServiceProvider
+                .GetRequiredService<MokaDbContext>();
+
+            var origin = new Store { Name = "Origin Store" };
+            var destination = new Store { Name = "Destination Store" };
+
+            context.Stores.AddRange(origin, destination);
+            await context.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "TEST MACHINE",
+                StoreId = origin.Id,
+                Type = MachineType.Machine,
+                State = MachineState.Ready
+            };
+
+            context.Machines.Add(machine);
+            await context.SaveChangesAsync();
+
+            return new CreateTransactionDto
+            {
+                OriginId = origin.Id,
+                DestinationId = destination.Id,
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                MovementType = Enum.GetValues<MovementType>()
+                    .First(m => m != MovementType.Unknown),
+                DocumentNumber = "DOC-NUMBER-TEST",
+                Temporary = false,
+                TransactionLines = new List<CreateTransactionLineDto>
+        {
+            new CreateTransactionLineDto
+            {
+                MachineId = machine.Id
+            }
+        }
+            };
         }
     }
 }
