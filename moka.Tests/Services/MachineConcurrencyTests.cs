@@ -205,5 +205,67 @@ namespace moka.Tests.Services
             // Assert
             Assert.Equal("Updated Again", machineB.Model);
         }
+
+        [Fact]
+        public async Task SqlServer_ConcurrentUpdates_ThrowsConcurrencyException()
+        {
+            // Arrange: initialize the dedicated SQL Server test database.
+            var database = await SqlServerTestDatabase.CreateAsync();
+
+            await using var setupContext = database.CreateContext();
+
+            var store = new Store
+            {
+                Name = "Concurrency Test Store"
+            };
+
+            setupContext.Stores.Add(store);
+            await setupContext.SaveChangesAsync();
+
+            var machine = new Machine
+            {
+                Model = "Concurrency Test Machine",
+                StoreId = store.Id,
+                RowVersion = null!
+            };
+
+            setupContext.Machines.Add(machine);
+            await setupContext.SaveChangesAsync();
+
+            var machineId = machine.Id;
+
+            await using var contextA = database.CreateContext();
+            await using var contextB = database.CreateContext();
+
+            // Both contexts load the same machine and RowVersion.
+            var machineA = await contextA.Machines.FindAsync(machineId);
+            var machineB = await contextB.Machines.FindAsync(machineId);
+
+            Assert.NotNull(machineA);
+            Assert.NotNull(machineB);
+
+            Assert.Equal(machineA.RowVersion, machineB.RowVersion);
+
+            // Act: Context A updates successfully.
+            machineA.Model = "Updated by A";
+            await contextA.SaveChangesAsync();
+
+            // Context B attempts to save its outdated version.
+            machineB.Model = "Updated by B";
+
+            // Assert: SQL Server detects the concurrency conflict.
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => contextB.SaveChangesAsync());
+
+            // Verify that Context A's changes remain in the database.
+            await using var verificationContext = database.CreateContext();
+
+            var savedMachine = await verificationContext.Machines
+                .AsNoTracking()
+                .FirstAsync(m => m.Id == machineId);
+
+            Assert.Equal("Updated by A", savedMachine.Model);
+        }
+
     }
 }

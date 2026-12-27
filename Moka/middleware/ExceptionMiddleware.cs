@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Moka.Exceptions;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
@@ -64,6 +65,27 @@ namespace Moka.middleware
 
             return context.Response.WriteAsJsonAsync(problemDetails);
         }
+        private Task HandleConcurrencyExceptionAsync(
+            HttpContext context,
+            DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "A concurrency conflict occurred while updating an entity.");
+
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            context.Response.ContentType = "application/json";
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Concurrency conflict",
+                Detail = "This item was modified or deleted by another user. Please reload it and try again."
+            };
+
+            return context.Response.WriteAsJsonAsync(problemDetails);
+        }
+
         private Task HandleExceptionAsync(HttpContext context, Exception ex)
         {
             _logger.LogError(ex, "An unexpected exception ocurred.");
@@ -80,7 +102,6 @@ namespace Moka.middleware
 
             return context.Response.WriteAsJsonAsync(problemDetails);
         }
-
 
         public async Task InvokeAsync(HttpContext context) 
         {
@@ -102,6 +123,10 @@ namespace Moka.middleware
             {
 
                 await HandleConflictExceptionAsync(context, ex);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                await HandleConcurrencyExceptionAsync(context, ex);
             }
             catch (Exception ex)
             {
