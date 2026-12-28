@@ -37,6 +37,7 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
@@ -49,7 +50,8 @@ public class UpdateMachineTests
             State = MachineState.NeedsReview,
             Assignment = " client 1 ",
             IsExternal = true,
-            Notes = " Updated notes "
+            Notes = " Updated notes ",
+            RowVersion = rowVersion
         };
 
         // Act
@@ -180,6 +182,7 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
@@ -188,7 +191,8 @@ public class UpdateMachineTests
             SapCode = null,
             Asset = null,
             Assignment = null,
-            Notes = null
+            Notes = null,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -229,6 +233,8 @@ public class UpdateMachineTests
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
 
+        var rowVersion = machine.RowVersion.ToArray();
+
         var dto = new UpdateMachineDto
         {
             Model = "NEW MODEL",
@@ -236,7 +242,8 @@ public class UpdateMachineTests
             SapCode = " ",
             Asset = " ",
             Assignment = " ",
-            Notes = " "
+            Notes = " ",
+            RowVersion = rowVersion
         };
 
         // Act
@@ -277,11 +284,13 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
             Model = "NEW MODEL",
-            PurchaseDate = null
+            PurchaseDate = null,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -318,13 +327,15 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var newPurchaseDate = new DateOnly(2025, 6, 20);
 
         var dto = new UpdateMachineDto
         {
             Model = "NEW MODEL",
-            PurchaseDate = newPurchaseDate
+            PurchaseDate = newPurchaseDate,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -362,6 +373,7 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var originalStoreId = machine.StoreId;
 
@@ -369,7 +381,8 @@ public class UpdateMachineTests
         {
             Model = "NEW MODEL",
             Type = MachineType.Grinder,
-            State = MachineState.Ready
+            State = MachineState.Ready,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -450,11 +463,13 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
             Model = "NEW MODEL",
-            Type = MachineType.Unknown
+            Type = MachineType.Unknown,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -490,11 +505,13 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
             Model = "NEW MODEL",
-            State = MachineState.Unknown
+            State = MachineState.Unknown,
+            RowVersion = rowVersion
         };
 
         // Act
@@ -530,6 +547,7 @@ public class UpdateMachineTests
 
         context.Machines.Add(machine);
         await context.SaveChangesAsync();
+        var rowVersion = machine.RowVersion.ToArray();
 
         var dto = new UpdateMachineDto
         {
@@ -542,7 +560,8 @@ public class UpdateMachineTests
             State = MachineState.Useless,
             Assignment = "client 99",
             IsExternal = true,
-            Notes = "Persistent notes"
+            Notes = "Persistent notes",
+            RowVersion = rowVersion
         };
 
         // Act

@@ -24,5 +24,9 @@ namespace Moka.DTOs
         [Required]
         public bool IsExternal { get; set; }
         public string? Notes { get; set; }
+        [Required]
+        [MinLength(1)]
+        public byte[] RowVersion { get; set; } = null!;
     }
 }
+

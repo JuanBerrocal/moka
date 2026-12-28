@@ -219,6 +219,7 @@ namespace Moka.Tests.Controllers
             await factory.InitializeDatabaseAsync();
 
             int machineId;
+            byte[] rowVersion;
 
             await using (var scope = factory.Services.CreateAsyncScope())
             {
@@ -241,6 +242,7 @@ namespace Moka.Tests.Controllers
                 await context.SaveChangesAsync();
 
                 machineId = machine.Id;
+                rowVersion = machine.RowVersion.ToArray();
             }
 
             using var client = factory.CreateClient();
@@ -250,7 +252,8 @@ namespace Moka.Tests.Controllers
                 Model = "UPDATED MODEL",
                 Type = MachineType.Machine,
                 State = MachineState.Ready,
-                IsExternal = false
+                IsExternal = false,
+                RowVersion = rowVersion
             };
 
             // Act
@@ -287,7 +290,8 @@ namespace Moka.Tests.Controllers
                 Model = "UPDATED MODEL",
                 Type = MachineType.Machine,
                 State = MachineState.Ready,
-                IsExternal = false
+                IsExternal = false,
+                RowVersion = new byte[] { 1 }
             };
 
             // Act
@@ -408,7 +412,72 @@ namespace Moka.Tests.Controllers
             // Assert
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
+        [Fact]
+        public async Task UpdateMachine_ReturnsConflict_WhenRowVersionIsStale()
+        {
+            // Arrange
+            await using var factory = new CustomWebApplicationFactory();
+            await factory.InitializeDatabaseAsync();
 
+            int machineId;
+            byte[] originalRowVersion;
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<MokaDbContext>();
+
+                var store = new Store { Name = "Test Store" };
+                context.Stores.Add(store);
+                await context.SaveChangesAsync();
+
+                var machine = new Machine
+                {
+                    Model = "ORIGINAL MODEL",
+                    StoreId = store.Id,
+                    Type = MachineType.Machine,
+                    State = MachineState.Ready
+                };
+
+                context.Machines.Add(machine);
+                await context.SaveChangesAsync();
+
+                machineId = machine.Id;
+                originalRowVersion = machine.RowVersion.ToArray();
+            }
+
+            using var client = factory.CreateClient();
+
+            // Both users submit the same original RowVersion.
+            var userADto = new UpdateMachineDto
+            {
+                Model = "UPDATED BY USER A",
+                Type = MachineType.Machine,
+                State = MachineState.Ready,
+                RowVersion = originalRowVersion
+            };
+
+            var userBDto = new UpdateMachineDto
+            {
+                Model = "UPDATED BY USER B",
+                Type = MachineType.Machine,
+                State = MachineState.Ready,
+                RowVersion = originalRowVersion
+            };
+
+            // Act
+            var userAResponse = await client.PutAsJsonAsync(
+                $"/api/Machines/{machineId}",
+                userADto);
+
+            var userBResponse = await client.PutAsJsonAsync(
+                $"/api/Machines/{machineId}",
+                userBDto);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NoContent, userAResponse.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, userBResponse.StatusCode);
+        }
 
     }
 }

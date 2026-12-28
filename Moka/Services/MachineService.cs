@@ -183,7 +183,8 @@ namespace Moka.Services
                         StoreId = m.StoreId,
                         Assignment = m.Assignment,
                         IsExternal = m.IsExternal,
-                        Notes = m.Notes
+                        Notes = m.Notes,
+                        RowVersion = m.RowVersion
                     })
                     .ToListAsync(cancellationToken);
 
@@ -225,7 +226,8 @@ namespace Moka.Services
                     StoreId = m.StoreId,
                     Assignment = m.Assignment,
                     IsExternal = m.IsExternal,
-                    Notes = m.Notes
+                    Notes = m.Notes,
+                    RowVersion = m.RowVersion
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -306,7 +308,8 @@ namespace Moka.Services
                 StoreId = machine.StoreId,
                 Assignment = machine.Assignment,
                 IsExternal = machine.IsExternal,
-                Notes = machine.Notes
+                Notes = machine.Notes,
+                RowVersion = machine.RowVersion
             };
         }
 
@@ -338,6 +341,9 @@ namespace Moka.Services
                 throw new NotFoundException(
                     $"Machine with ID {id} was not found.");
             }
+
+            // Checks for concurrency using RowVersion
+            _context.Entry(machine).Property(m => m.RowVersion).OriginalValue = dto.RowVersion;
 
             machine.Model = dto.Model.Trim().ToUpperInvariant();
             machine.Serial = NormalizeUpper(dto.Serial);
@@ -432,7 +438,8 @@ namespace Moka.Services
                     StoreId = m.StoreId,
                     Assignment = m.Assignment,
                     IsExternal = m.IsExternal,
-                    Notes = m.Notes
+                    Notes = m.Notes,
+                    RowVersion = m.RowVersion
                 })
                 .ToListAsync(cancellationToken);
 
