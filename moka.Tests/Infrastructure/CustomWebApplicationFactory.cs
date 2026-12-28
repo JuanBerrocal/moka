@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moka.Data;
@@ -16,6 +17,16 @@ namespace Moka.Tests.Infrastructure
             IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+
+            builder.ConfigureAppConfiguration((context, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Jwt:Key"] = "TestOnly_Secure_Key_123456789012345678901234",
+                    ["Jwt:Issuer"] = "Moka.Tests",
+                    ["Jwt:Audience"] = "Moka.Tests"
+                });
+            });
 
             builder.ConfigureServices(services =>
             {

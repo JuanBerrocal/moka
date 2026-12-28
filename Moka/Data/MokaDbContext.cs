@@ -1,9 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Moka.Models;
 
 namespace Moka.Data
 {
-    public class MokaDbContext : DbContext
+    public class MokaDbContext : IdentityDbContext<ApplicationUser>
     {
 
         public DbSet<Store> Stores => Set<Store>();
