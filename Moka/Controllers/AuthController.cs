@@ -15,13 +15,16 @@ namespace Moka.Controllers
     public class AuthController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IConfiguration _configuration;
 
         public AuthController(
             UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
             IConfiguration configuration)
         {
             _userManager = userManager;
+            _signInManager = signInManager;
             _configuration = configuration;
         }
 
@@ -30,8 +33,30 @@ namespace Moka.Controllers
         {
             var user = await _userManager.FindByEmailAsync(dto.Email);
 
-            if (user == null ||
-                !await _userManager.CheckPasswordAsync(user, dto.Password))
+            if (user == null || !user.IsActive)
+            {
+                return Unauthorized(new
+                {
+                    message = "Invalid email or password."
+                });
+            }
+
+            var result = await _signInManager.PasswordSignInAsync(
+                user,
+                dto.Password,
+                isPersistent: false,
+                lockoutOnFailure: true
+            );
+
+            if (result.IsLockedOut)
+            {
+                return StatusCode(423, new
+                {
+                    message = "Account temporarily locked. Try again later."
+                });
+            }
+
+            if (!result.Succeeded)
             {
                 return Unauthorized(new
                 {

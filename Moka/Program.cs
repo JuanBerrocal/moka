@@ -77,6 +77,7 @@ builder.Services
         options.User.RequireUniqueEmail = true;
 
         // Lockout protection
+        options.Lockout.AllowedForNewUsers = true;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan =
             TimeSpan.FromMinutes(15);
@@ -104,6 +105,14 @@ builder.Services.AddScoped<MachineService>();
 builder.Services.AddScoped<TransactionService>();
 
 var app = builder.Build();
+
+// Seed the database with initial administrator account if doesnt exists.
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    await IdentitySeeder.SeedAsync(
+        app.Services,
+        app.Configuration);
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
