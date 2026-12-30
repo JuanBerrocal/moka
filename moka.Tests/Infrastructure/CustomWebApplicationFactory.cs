@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.Authorization;
 using Moka.Data;
 
 namespace Moka.Tests.Infrastructure
@@ -13,6 +14,12 @@ namespace Moka.Tests.Infrastructure
     public class CustomWebApplicationFactory
         : WebApplicationFactory<Program>
     {
+        private readonly bool _requireAuthentication;
+        public CustomWebApplicationFactory(bool requireAuthentication = false)
+        {
+            _requireAuthentication = requireAuthentication;
+        }
+
         protected override void ConfigureWebHost(
             IWebHostBuilder builder)
         {
@@ -54,6 +61,17 @@ namespace Moka.Tests.Infrastructure
 
                         options.UseSqlite(connection);
                     });
+                
+                if (_requireAuthentication)
+                {
+                    services.AddAuthorization(options =>
+                    {
+                        options.FallbackPolicy =
+                            new AuthorizationPolicyBuilder()
+                                .RequireAuthenticatedUser()
+                                .Build();
+                    });
+                }
             });
         }
 

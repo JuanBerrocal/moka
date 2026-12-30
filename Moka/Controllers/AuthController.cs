@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text;
 using Moka.Models;
 using Moka.DTOs;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Moka.Controllers
 {
@@ -28,10 +29,21 @@ namespace Moka.Controllers
             _configuration = configuration;
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginDto dto)
         {
-            var user = await _userManager.FindByEmailAsync(dto.Email);
+            var email = dto.Email?.Trim().ToLowerInvariant();
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return BadRequest(new
+                {
+                    message = "Email is required."
+                });
+            }
+
+            var user = await _userManager.FindByEmailAsync(email);
 
             if (user == null || !user.IsActive)
             {
@@ -41,10 +53,9 @@ namespace Moka.Controllers
                 });
             }
 
-            var result = await _signInManager.PasswordSignInAsync(
+            var result = await _signInManager.CheckPasswordSignInAsync(
                 user,
                 dto.Password,
-                isPersistent: false,
                 lockoutOnFailure: true
             );
 
