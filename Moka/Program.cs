@@ -159,6 +159,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<MachineService>();
 builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<UserService>();
 
 var app = builder.Build();
 
